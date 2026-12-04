@@ -3,6 +3,11 @@
 # Rows: b p m f d t n l z c s zh ch sh r g k h j q x w y "-"
 rows: all
 
-# true:  any syllable can come up again (never the same one twice in a row)
-# false: each syllable + tone combination comes up once per cycle
-repeat: true
+# Tones to practice: "all", or a list, e.g. [2, 3].
+tones: all
+
+# What must not repeat within a cycle (the same syllable never comes twice in a row):
+#   syllable_tone  each syllable + tone once (ba3 done, ba1 can still come)
+#   syllable       each syllable once, in a random tone
+#   none           fully random
+no_repeat: syllable_tone

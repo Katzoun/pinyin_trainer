@@ -22,4 +22,4 @@ python pinyin_trainer.py
 | enter | next syllable                            |
 | s     | hide / show the chart and the last syllable |
 
-Choose which chart rows to practice and whether syllables can repeat in `config.yaml`.
+Set the chart rows, the tones and the repeat rule in `config.yaml`. The hidden chart shows how many syllables you've heard out of the total for that setup.

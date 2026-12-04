@@ -31,14 +31,16 @@ INIT_JS = r"""
     const st = document.createElement('style');
     st.textContent = `
       #pt-veil { position: fixed; inset: 0; z-index: 2147483647; background: #f3efe8; pointer-events: none;
-        display: none; align-items: center; justify-content: center; font: 22px system-ui, sans-serif; color: #8a857c; }
+        display: none; flex-direction: column; align-items: center; justify-content: center; gap: 8px;
+        font: 22px system-ui, sans-serif; color: #8a857c; }
       #pt-veil.on { display: flex; }
+      #pt-count { font-size: 56px; color: #1f5d6b; font-weight: 600; }
       .pt-hit { outline: 3px solid #e8590c !important; outline-offset: 2px; }`;
     document.head.appendChild(st);
     const veil = document.createElement('div');
     veil.id = 'pt-veil';
     veil.className = 'on';
-    veil.textContent = 'Chart hidden · s = show · space = play · enter = next';
+    veil.innerHTML = '<div id="pt-count"></div><div>s = show chart · space = play · enter = next</div>';
     document.body.appendChild(veil);
   });
 
@@ -83,29 +85,48 @@ MARK_JS = """s => {
 }"""
 
 
+COUNT_JS = "t => document.getElementById('pt-count').textContent = t"
+
+
 def load_config():
     cfg = yaml.safe_load(CONFIG.read_text(encoding="utf-8")) or {}
-    return cfg.get("rows", "all"), bool(cfg.get("repeat", True))
+    tones = cfg.get("tones", "all")
+    tones = list(TONES) if tones == "all" else [int(t) for t in tones]
+    return cfg.get("rows", "all"), tones, cfg.get("no_repeat", "syllable_tone")
 
 
 class Trainer:
-    def __init__(self, page, syllables, repeat):
+    def __init__(self, page, syllables, tones, no_repeat):
         self.page = page
-        self.combos = [(s, t) for s in syllables for t in TONES]
-        self.repeat = repeat
+        self.tones = tones
+        self.no_repeat = no_repeat
+        if no_repeat == "syllable":
+            self.units = [(s, None) for s in syllables]  # tone picked at random
+        else:
+            self.units = [(s, t) for s in syllables for t in tones]
         self.pool = []
+        self.seen = set()
         self.cur = None  # (syllable, tone)
 
     def pick(self):
         prev = self.cur[0] if self.cur else None
-        if self.repeat:
-            return random.choice([c for c in self.combos if c[0] != prev] or self.combos)
-        if not self.pool:
-            if self.cur:
-                print(f"All {len(self.combos)} combinations done, starting over.")
-            self.pool = random.sample(self.combos, len(self.combos))
-        i = next((i for i, c in enumerate(self.pool) if c[0] != prev), 0)
-        return self.pool.pop(i)
+        if self.no_repeat == "none":
+            unit = random.choice([u for u in self.units if u[0] != prev] or self.units)
+        else:
+            if not self.pool:
+                if self.cur:
+                    print(f"All {len(self.units)} done, starting over.")
+                self.pool = random.sample(self.units, len(self.units))
+                self.seen.clear()
+            i = next((i for i, u in enumerate(self.pool) if u[0] != prev), 0)
+            unit = self.pool.pop(i)
+        self.seen.add(unit)
+        self.show_count()
+        syl, tone = unit
+        return syl, tone or random.choice(self.tones)
+
+    def show_count(self):
+        self.page.evaluate(COUNT_JS, f"{len(self.seen)} / {len(self.units)}")
 
     def play(self):
         syl, tone = self.cur
@@ -130,7 +151,7 @@ def launch(p):
 
 
 def main():
-    rows_cfg, repeat = load_config()
+    rows_cfg, tones, no_repeat = load_config()
     with sync_playwright() as p:
         browser = launch(p)
         page = browser.new_context(no_viewport=True).new_page()
@@ -145,9 +166,10 @@ def main():
             syllables = [s for row in rows.values() for s in row]
         else:
             syllables = [s for r in rows_cfg for s in rows[str(r)]]
-        tr = Trainer(page, syllables, repeat)
+        tr = Trainer(page, syllables, tones, no_repeat)
+        tr.show_count()
 
-        print(f"{len(syllables)} syllables x 4 tones, repeat {'on' if repeat else 'off'}.")
+        print(f"{len(syllables)} syllables, tones {tones}, no_repeat: {no_repeat}.")
         print("space = play, enter = next, s = hide/show chart. Close the window to quit.")
         try:
             while True:
