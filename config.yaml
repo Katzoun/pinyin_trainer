@@ -1,0 +1,8 @@
+# Chart rows to practice (row = initial).
+# "all", or a list, e.g. [b, p, zh]. Syllables without an initial (a, ai, ...) are "-".
+# Rows: b p m f d t n l z c s zh ch sh r g k h j q x w y "-"
+rows: all
+
+# true:  any syllable can come up again (never the same one twice in a row)
+# false: each syllable + tone combination comes up once per cycle
+repeat: true
